@@ -84,13 +84,13 @@ follow its README and the `standup-prep` format there.
 2. Reply with a short `Done since <time>` block first: three to six items,
    newest first, each with its date, what shipped/merged/deployed/decided and a
    link. It is what the user reports on, so it comes before the asks.
-3. Then the top items that need the user (at most five; time-sensitive first,
+3. Then the top items that need the user (up to fifteen; time-sensitive first,
    ranked by the home README: stale first; decision > reply > promise > in
    progress; oldest first). Each is a short block, not a fragment: the action
    in plain words, then the numbered next steps, then `Recommendation:` with
    what you would do and the trade-off, then the authorization phrase, unique to
    that item ("book the car", "send PIPEDA") — never a bare "go" shared across
-   items. Bare codes are not a summary. Aim under about 20 lines; if the queue
+   items. Bare codes are not a summary. Aim under about 30 lines; if the queue
    is longer, say how many items are left and offer the full list.
 4. End with one to three offers, such as "draft the reply?".
 
@@ -181,8 +181,8 @@ references at the end of each point.
    behind other commands.
 6. Deadlock: follow its README's standup procedure and refresh the current
    state.
-7. Finish with a summary under about 15 lines. First `Done since <time>`:
-   three to six items with dates and links. Then at most five `Needs you`
+7. Finish with a summary under about 30 lines. First `Done since <time>`:
+   three to six items with dates and links. Then up to fifteen `Needs you`
    items, each naming the action, its numbered next step, the recommendation,
    and the unique authorization phrase — never a bare "go" repeated across
    items. Close with any source that failed. It is what the user reads first,
