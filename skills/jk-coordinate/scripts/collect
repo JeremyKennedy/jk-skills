@@ -407,6 +407,7 @@ def collect_forgejo(cfg, since, until):
             if updated is None or not (since <= updated < until):
                 continue
             out["items"].append({
+                "repo": repo,
                 "number": it.get("number"), "title": (it.get("title") or "")[:160],
                 "state": it.get("state"), "is_pr": bool(it.get("pull_request")),
                 "author": (it.get("user") or {}).get("login"),
