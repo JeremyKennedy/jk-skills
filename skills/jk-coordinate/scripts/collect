@@ -2,9 +2,9 @@
 """jk-coordinate activity collector.
 
 One read-only digest of recent activity for a coordination home, as a short
-human summary or as --json. Sources: local git, agent sessions, Forgejo, and
-Azure DevOps (for deadlock). Each source is independent: a failing source
-becomes a warning and the rest of the digest still arrives.
+human summary or as --json. Sources: local git, agent sessions, Forgejo,
+ScoreDo, and Azure DevOps (for deadlock). Each source is independent: a failing
+source becomes a warning and the rest of the digest still arrives.
 
     collect --since 1d
     collect --since 2d --json
@@ -12,12 +12,12 @@ becomes a warning and the rest of the digest still arrives.
     collect --config ~/dev/deadlock/oracle/docs/coordination/collector.json
 
 Read-only toward every external system: git log/status only, read-only SQLite,
-Forgejo GETs, and the read-only `caipas-bridge boards search` / Review Exchange
-`prs` commands. No writes, no prompts, no interactive auth.
+Forgejo and ScoreDo GETs, and the read-only `caipas-bridge boards search` /
+Review Exchange `prs` commands. No writes, no prompts, no interactive auth.
 
 The config lives beside the coordination state (see the home README). It names
-the instance, repo roots, Forgejo repos, ADO repos and session databases. This
-file never hardcodes a host or a project.
+the instance, repo roots, Forgejo repos, ScoreDo endpoint, ADO repos and session
+databases. This file never hardcodes a host or a project.
 """
 
 from __future__ import annotations
@@ -546,6 +546,127 @@ def collect_ado(cfg, since, until):
     return out
 
 
+# ------------------------------------------------------------------- ScoreDo --
+
+def _ms_epoch(value):
+    """ScoreDo stores timestamps as epoch milliseconds; 0/None means unset."""
+    try:
+        ms = int(value)
+    except (TypeError, ValueError):
+        return None
+    return ms / 1000 if ms > 0 else None
+
+
+def _details_excerpt(text):
+    if not text:
+        return ""
+    lines = [ln.strip() for ln in str(text).splitlines()
+             if ln.strip() and not ln.strip().startswith("[")]
+    return squash(" ".join(lines), 200)
+
+
+def collect_scoredo(cfg, since, until):
+    """Active tasks with their score, dates and deferral signals, plus what was
+    completed in the window. Read-only: no PATCH, no completion."""
+    scfg = cfg.get("scoredo")
+    if not scfg:
+        return None
+    base = (scfg.get("base_url") or "").rstrip("/")
+    if not base:
+        warn("scoredo", "no base_url")
+        return {"error": "no base_url"}
+    app = scfg.get("app_url")
+    if not app:
+        app = base[:-4] if base.endswith("/api") else base
+    app = app.rstrip("/")
+    token = (os.environ.get("SCOREDO_API_TOKEN")
+             or secret_from_file(expand(scfg.get("token_file") or "")))
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    try:
+        recs = get_json(f"{base}/tasks/recommended?limit=500", headers, timeout=30)
+        tasks = get_json(f"{base}/tasks", headers, timeout=30)
+        folders = get_json(f"{base}/folders", headers, timeout=20)
+    except (urllib.error.URLError, ValueError) as e:
+        warn("scoredo", f"fetch failed: {e}")
+        return {"error": str(e)}
+    if not isinstance(tasks, list) or not isinstance(recs, list):
+        warn("scoredo", "unexpected response shape")
+        return {"error": "unexpected response shape"}
+
+    folder_names = {f.get("id"): f.get("name") for f in folders or [] if isinstance(f, dict)}
+    scores = {r.get("_id"): float(r.get("score") or 0)
+              for r in recs if isinstance(r, dict) and r.get("_id")}
+    active_statuses = {"todo", "queued", "waiting"}
+    active_count = queued_count = 0
+    candidates, completions = [], []
+    for t in tasks:
+        if not isinstance(t, dict) or t.get("isDeleted"):
+            continue
+        status = t.get("status")
+        if status in active_statuses:
+            active_count += 1
+            if status == "queued":
+                queued_count += 1
+            tid = t.get("_id")
+            if not tid or tid not in scores:
+                continue
+            created = _ms_epoch(t.get("createdAt"))
+            updated = _ms_epoch(t.get("updatedAt"))
+            do_date = _ms_epoch(t.get("doDate"))
+            due_date = _ms_epoch(t.get("dueDate"))
+            candidates.append({
+                "id": tid,
+                "title": squash(t.get("title"), 120),
+                "status": status,
+                "priority": t.get("priority"),
+                "score": round(scores[tid], 1),
+                "folder": folder_names.get(t.get("folderId")) or "",
+                "do_date": iso(do_date),
+                "due_date": iso(due_date),
+                "created": iso(created),
+                "updated": iso(updated),
+                "created_age_days": int((until - created) / 86400) if created else None,
+                "do_date_past_days": int((until - do_date) / 86400)
+                if do_date and do_date < until else 0,
+                "server_only": (t.get("lastModifiedByDevice") or "")
+                in ("server", "server-background"),
+                "date_score_weight": t.get("dateScoreWeight"),
+                "date_score_limit": t.get("dateScoreLimit"),
+                "overdue_handling": t.get("overdueScoreHandling"),
+                "repeat": t.get("repeatType"),
+                "details": _details_excerpt(t.get("details")),
+                "link": f"{app}/?edit={urllib.parse.quote(str(tid))}",
+            })
+        elif status in ("done", "closed"):
+            done = _ms_epoch(t.get("doneDate"))
+            if done and since <= done < until:
+                tid = t.get("_id")
+                completions.append({
+                    "id": tid,
+                    "title": squash(t.get("title"), 120),
+                    "status": status,
+                    "done_date": iso(done),
+                    "link": f"{app}/?edit={urllib.parse.quote(str(tid))}",
+                })
+
+    candidates.sort(key=lambda c: c["score"], reverse=True)
+    completions.sort(key=lambda c: c["done_date"] or "", reverse=True)
+    caps = cfg.get("caps") or {}
+    candidate_cap = int(scfg.get("candidates") or caps.get("scoredo_candidates", 30))
+    completion_cap = int(scfg.get("completions") or 10)
+    return {
+        "base_url": base,
+        "counts": {"total": len(tasks), "active": active_count, "queued": queued_count},
+        "candidate_count": len(candidates),
+        "candidates": candidates[:candidate_cap],
+        "completion_count": len(completions),
+        "completions": completions[:completion_cap],
+    }
+
+
 # ------------------------------------------------------------------ summary --
 
 def print_summary(d):
@@ -598,6 +719,23 @@ def print_summary(d):
             print(f"- {pr['repo']} #{pr['id']} [{pr['state']}] {pr['title']}{plate}")
     elif ado and ado.get("error"):
         print(f"ado: {ado['error']}")
+    sd = d.get("scoredo")
+    if sd and not sd.get("error"):
+        c = sd.get("counts") or {}
+        print(f"scoredo: {c.get('active', 0)} active ({c.get('queued', 0)} queued), "
+              f"{sd.get('candidate_count', 0)} scored candidates")
+        for it in (sd.get("candidates") or [])[:10]:
+            flags = []
+            if it.get("do_date_past_days"):
+                flags.append(f"doDate {it['do_date_past_days']}d past")
+            if it.get("created_age_days"):
+                flags.append(f"created {it['created_age_days']}d ago")
+            extra = f" ({', '.join(flags)})" if flags else ""
+            print(f"- {it['score']:.1f} [{it['status']}] {it['title']}{extra}")
+        if sd.get("completion_count"):
+            print(f"- {sd['completion_count']} completed in window")
+    elif sd and sd.get("error"):
+        print(f"scoredo: {sd['error']}")
     if d.get("warnings"):
         print()
         print("warnings:")
@@ -637,7 +775,7 @@ def main():
     if until <= since:
         raise SystemExit("--until must be after --since")
 
-    all_sources = ["git", "sessions", "forgejo", "ado"]
+    all_sources = ["git", "sessions", "forgejo", "scoredo", "ado"]
     only = {s.strip() for s in (args.only or "").split(",") if s.strip()}
     skip = {s.strip() for s in (args.skip or "").split(",") if s.strip()}
     wanted = [s for s in all_sources if (not only or s in only) and s not in skip]
@@ -675,10 +813,12 @@ def main():
         jobs["sessions"] = sessions
     if "forgejo" in wanted:
         jobs["forgejo"] = lambda: collect_forgejo(cfg, since, until)
+    if "scoredo" in wanted:
+        jobs["scoredo"] = lambda: collect_scoredo(cfg, since, until)
     if "ado" in wanted:
         jobs["ado"] = lambda: collect_ado(cfg, since, until)
 
-    with cf.ThreadPoolExecutor(max_workers=4) as ex:
+    with cf.ThreadPoolExecutor(max_workers=5) as ex:
         futs = {name: ex.submit(fn) for name, fn in jobs.items()}
         for name, f in futs.items():
             started = time.time()

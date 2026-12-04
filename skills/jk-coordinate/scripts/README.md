@@ -1,13 +1,13 @@
 # Collector
 
 `collect` gathers recent activity for a coordination home in one digest: local
-git, agent sessions, Forgejo, and Azure DevOps. The morning run and `/open`,
-`/eod` and `/focus` use it to see what changed.
+git, agent sessions, Forgejo, ScoreDo, and Azure DevOps. The morning run and
+`/open`, `/eod` and `/focus` use it to see what changed.
 
 It is read-only toward every external system: `git log`/`status`, read-only
-SQLite opens, Forgejo GETs, and the read-only `caipas-bridge boards search` and
-Review Exchange `prs` commands. It never prompts. A failing source becomes a
-line in `warnings` and the rest of the digest still arrives.
+SQLite opens, Forgejo and ScoreDo GETs, and the read-only `caipas-bridge boards
+search` and Review Exchange `prs` commands. It never prompts. A failing source
+becomes a line in `warnings` and the rest of the digest still arrives.
 
 The collector is generic: every host, project and repo list comes from the
 `collector.json` beside the coordination state. Nothing here names a machine.
@@ -21,6 +21,7 @@ $C --since 2d --json             # full machine digest
 $C --since "2026-11-09 08:00" --json
 $C --only git,sessions
 $C --skip ado
+$C --only scoredo --json
 $C --config ~/dev/deadlock/oracle/docs/coordination/collector.json
 ```
 
@@ -43,6 +44,12 @@ or datetime, or epoch seconds. The window is half-open, `[since, until)`.
     "repos": ["jeremy/docs", "jeremy/jk-skills"]
   },
   "ado": null,
+  "scoredo": {
+    "base_url": "https://scoredo.home.jeremyk.net/api",
+    "app_url": "https://scoredo.home.jeremyk.net",
+    "candidates": 30,
+    "completions": 10
+  },
   "sessions": {
     "opencode_db": "~/.local/share/opencode/opencode.db",
     "omp_db": "~/.omp/agent/history.db",
@@ -65,13 +72,26 @@ or datetime, or epoch seconds. The window is half-open, `[since, until)`.
   file. The Review Exchange client is downloaded to
   `~/.cache/jk-coordinate/review_exchange.py` and refreshed weekly, because an
   old copy sends the retired bearer token.
+- `scoredo` is optional and only for homes whose owner keeps tasks there:
+  `base_url` is the API root (`/api` included), `app_url` the web root used to
+  build `?edit=<id>` links. `candidates` and `completions` cap the output.
+  `token_file` is optional; the production API is unauthenticated on the
+  tailnet. Nothing is ever written back — completion and re-scoring stay the
+  user's call.
 - `sessions` paths default to the standard XDG locations when omitted.
 
 ## Output
 
 `--json` top level: `instance`, `home`, `generated_at`, `window`, `git`,
-`sessions` (`opencode`, `omp`, `claude`), `forgejo`, `ado`, `warnings`,
-`timings`, `elapsed_seconds`.
+`sessions` (`opencode`, `omp`, `claude`), `forgejo`, `scoredo`, `ado`,
+`warnings`, `timings`, `elapsed_seconds`.
+
+`scoredo` carries `counts` (total, active, queued), `candidates` (active tasks
+joined to their score, newest-scored first, each with status, priority, folder,
+`doDate`/`dueDate`, `created_age_days`, `do_date_past_days`, `server_only`, the
+scoring knobs, a details excerpt and a link) and `completions` (tasks finished in
+the window). The candidate list is a shortlist, not the whole task list: use it
+to judge what belongs in a triage, never to dump it.
 
 ## Limits
 
@@ -81,4 +101,8 @@ or datetime, or epoch seconds. The window is half-open, `[since, until)`.
   historical window.
 - `boards search --assigned-to me` returns current assigned items, capped by
   `boards_assigned_limit`.
+- ScoreDo's `/tasks/recommended` caps at the requested `limit`; the collector
+  asks for 500 and joins the score to the full task list, so an active task with
+  no score (for example one the scorer does not rank) is left out of
+  `candidates`.
 - Session sources read only what exists locally on this host.
