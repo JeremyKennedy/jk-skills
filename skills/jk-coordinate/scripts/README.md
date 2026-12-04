@@ -45,8 +45,8 @@ or datetime, or epoch seconds. The window is half-open, `[since, until)`.
   },
   "ado": null,
   "scoredo": {
-    "base_url": "https://scoredo.home.jeremyk.net/api",
-    "app_url": "https://scoredo.home.jeremyk.net",
+    "base_url": "https://tasks.example.net/api",
+    "app_url": "https://tasks.example.net",
     "candidates": 30,
     "completions": 10
   },
@@ -74,10 +74,11 @@ or datetime, or epoch seconds. The window is half-open, `[since, until)`.
   old copy sends the retired bearer token.
 - `scoredo` is optional and only for homes whose owner keeps tasks there:
   `base_url` is the API root (`/api` included), `app_url` the web root used to
-  build `?edit=<id>` links. `candidates` and `completions` cap the output.
-  `token_file` is optional; the production API is unauthenticated on the
-  tailnet. Nothing is ever written back — completion and re-scoring stay the
-  user's call.
+  build `?edit=<id>` links. The real host belongs in the home's
+  `collector.json`, never in this repository. `candidates` and `completions`
+  cap the output. `token_file` is optional; the production API is
+  unauthenticated on its private network. Nothing is ever written back —
+  completion and re-scoring stay the user's call.
 - `sessions` paths default to the standard XDG locations when omitted.
 
 ## Output
