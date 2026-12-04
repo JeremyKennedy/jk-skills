@@ -179,7 +179,8 @@ references at the end of each point.
 2. Read the last archived morning report (`<home>/reports/<date>-morning.md`)
    and `git show HEAD~1:<home>/NOW.md`, then classify every item as new,
    changed, resolved or unchanged. Open the summary with those counts and do
-   not replay an unchanged item in full.
+   not replay an unchanged item in full. When no report is archived yet, diff
+   against `HEAD~1:NOW.md` alone and say the comparison is partial.
 3. For each touched initiative: append a "since last look" log entry and update
    STATUS.
 4. Rewrite `NOW.md` as state, not a document: the ranked open items with their
@@ -202,7 +203,9 @@ references at the end of each point.
    item — action, age, link and the unique authorization phrase; the numbered
    steps and recommendation stay in `NOW.md`. ScoreDo picks are judgment, not a
    score dump: start from the score order, skip a routine chore with no clock
-   today, promote a dated or open-item-linked task, and say why. Dedupe against
+   today, promote a dated or open-item-linked task, and say why. `queued` is an
+   intent signal, not proof a task is due today — check `doDate` against the
+   day, since the app re-queues on its own schedule. Dedupe against
    open items — one task, one line, never a second ask. Propose only: suggest a
    completion or a scoring/priority/date change, never PATCH ScoreDo. Offer to
    park a stale item; never park it automatically. Close with any source that
