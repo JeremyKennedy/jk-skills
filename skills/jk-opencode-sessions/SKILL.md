@@ -1,6 +1,6 @@
 ---
 name: jk-opencode-sessions
-version: "1.1.0"
+version: "1.1.1"
 description: "Use to message, read, or hand work to another OpenCode session on the same host via ocsession, the session_* tools, or OpenChamber's openchamber tool."
 ---
 
@@ -15,11 +15,14 @@ what another session decided does not need a new conversation.
 Address a session by its `ses_...` id or by the OpenChamber link form
 `openchamber://session/ses_...`. The link prefix is UI only; the id is what the server uses.
 
-Sessions are per host. A navi id means nothing to Cedar's server and vice versa — there is no
-cross-host routing, so message a Cedar session from Cedar.
+Sessions are per host. A navi id means nothing to Cedar's or ember's server and vice versa —
+there is no cross-host routing, so message a Cedar session from Cedar and an ember session from
+ember. From navi, run `ssh ember ocsession …` for ember's sessions (and `ssh navi ocsession …`
+from ember for navi's); the workstations log in as their own user, not root.
 
-`ocsession` ships wherever the composition wires Shared's `lib.mkOcsession` (navi and Cedar).
-A host that runs an OpenCode server without it still has sessions; use `opencode api` there.
+`ocsession` ships wherever the composition wires Shared's `lib.mkOcsession` (navi, ember and
+Cedar). A host that runs an OpenCode server without it still has sessions; use `opencode api`
+there.
 
 ## CLI
 
