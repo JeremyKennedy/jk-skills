@@ -1,7 +1,7 @@
 ---
 name: jk-coordinate
 description: "Use for coordination state: what's open, project focus, capturing to-dos, and end-of-day/weekly or morning updates."
-version: 1.5.0
+version: 1.6.0
 metadata:
   category: jk
   tags: [coordination, status, todo, triage, daily]
@@ -33,8 +33,9 @@ wins.
 Each home holds the same shape:
 
 - `NOW.md`: everything that needs the user, ranked, each item with numbered
-  next steps, a recommendation and a unique authorization phrase, plus an Inbox.
-  It is the run's state store; the chat report is what the user reads.
+  next steps, a recommendation, a unique authorization phrase and a
+  `Raise when:` condition with its last check, plus an Inbox. It is the run's
+  state store; the chat report is what the user reads.
 - `reports/<date>-morning.md`: the archived morning summary. The next run reads
   the most recent one and diffs it against `NOW.md` to find new, changed,
   resolved and unchanged items.
@@ -72,6 +73,18 @@ follow its README and the `standup-prep` format there.
 - **No bare codes.** A code like `DW` or `NB` is a filing aid, never a
   sentence. Every mention in chat and in the files carries the plain-language
   action next to it.
+- **Raise only what is actionable.** Every item carries a `Raise when:`
+  condition: the predicate, the source that can check it, and the last result.
+  Check it before raising, and escalate before giving up — direct HTTP, then a
+  browser tool, then a subagent with the browser. A condition that is not met,
+  or that could not be checked, changes how the item is labeled, never whether
+  it appears. A check that suggests an item is done is a closure proposal, not a
+  closure.
+- **Nothing is closed or hidden without the user's OK.** The user may be doing a
+  follow-up, or may need to revisit an item in a way the agent cannot see, so an
+  item stays visible until the user closes or parks it. The report may compress
+  an item to one line and group it under waiting or proposed-closed, but it
+  never silently drops it; the remainder names what did not fit.
 - **Say what the user got done.** Every summary names what shipped, merged,
   deployed or was decided since the last read, with dates and links, so the user
   can report on it. Keep shipped separate from merged-but-not-deployed or
@@ -97,8 +110,10 @@ follow its README and the `standup-prep` format there.
    in plain words, then the numbered next steps, then `Recommendation:` with
    what you would do and the trade-off, then the authorization phrase, unique to
    that item ("book the car", "send PIPEDA") — never a bare "go" shared across
-   items. Bare codes are not a summary. Aim under about 30 lines; if the queue
-   is longer, say how many items are left and offer the full list.
+   items. State the item's `Raise when:` condition and its last check, including
+   when it could not be checked. Bare codes are not a summary. Aim under about
+   30 lines; if the queue is longer, say how many items are left and offer the
+   full list.
 4. End with one to three offers, such as "draft the reply?".
 
 ## Focus on one initiative (`/focus <name>`)
@@ -181,32 +196,44 @@ references at the end of each point.
    changed, resolved or unchanged. Open the summary with those counts and do
    not replay an unchanged item in full. When no report is archived yet, diff
    against `HEAD~1:NOW.md` alone and say the comparison is partial.
-3. For each touched initiative: append a "since last look" log entry and update
+3. Check the raise condition of every open item and every ScoreDo candidate the
+   run would list. Cheap checks (mail, calendar, git, ScoreDo, a plain HTTP
+   GET) run inline. When a check needs a real page or a judgement call, dispatch
+   it as a read-only subagent, several in parallel, each given the exact
+   predicate and source and required to return a verdict with evidence. Escalate
+   before declaring a check impossible: direct HTTP, then the browser tool, then
+   the subagent. Record the result on the item. A false condition, an unchecked
+   one and a looks-resolved one are all still listed, labeled — never dropped.
+4. For each touched initiative: append a "since last look" log entry and update
    STATUS.
-4. Rewrite `NOW.md` as state, not a document: the ranked open items with their
-   full next steps, recommendation and authorization phrase, the ScoreDo tasks
-   surfaced today, and any parked items with an until date. Refresh the
-   `Updated` stamp and the next-run line. The file is what the next run diffs
-   against, so keep it complete even though the user reads the chat.
-5. Write the summary to `<home>/reports/<date>-morning.md` before posting it.
-6. Cleanup: commit leftover coordination edits (only coordination files), flag
+5. Rewrite `NOW.md` as state, not a document: the ranked open items with their
+   full next steps, recommendation, authorization phrase, `Raise when:`
+   condition and last check; the ScoreDo tasks surfaced today; and any parked
+   items with an until date. Refresh the `Updated` stamp and the next-run line.
+   The file is what the next run diffs against, so keep it complete even though
+   the user reads the chat.
+6. Write the summary to `<home>/reports/<date>-morning.md` before posting it.
+7. Cleanup: commit leftover coordination edits (only coordination files), flag
    any STATUS over 60 lines or off-template, and check that every item has a
    link and a date.
-7. Push the home repo: `git -C <home repo> push origin main`. Use the exact
+8. Push the home repo: `git -C <home repo> push origin main`. Use the exact
    repo path in the command so the permission rule matches; do not chain it
    behind other commands.
-8. Deadlock: follow its README's standup procedure and refresh the current
+9. Deadlock: follow its README's standup procedure and refresh the current
    state.
-9. Finish with the home README's report shape, aimed at about 60 lines: the
-   new/changed/resolved counts, the ScoreDo block when the home has one, the
-   open asks, the tuning offers, Done, and the remainder line. One line per
-   item — action, age, link and the unique authorization phrase; the numbered
-   steps and recommendation stay in `NOW.md`. ScoreDo picks are judgment, not a
-   score dump: start from the score order, skip a routine chore with no clock
-   today, promote a dated or open-item-linked task, and say why. `queued` is an
-   intent signal, not proof a task is due today — check `doDate` against the
-   day, since the app re-queues on its own schedule. Dedupe against
-   open items — one task, one line, never a second ask. Propose only: suggest a
-   completion or a scoring/priority/date change, never PATCH ScoreDo. Offer to
-   park a stale item; never park it automatically. Close with any source that
-   failed.
+10. Finish with the home README's report shape, aimed at about 60 lines: the
+    new/changed/resolved counts, the ScoreDo block when the home has one, the
+    open asks, the waiting-on and proposed-closed blocks, the tuning offers,
+    Done, and the remainder line. One line per item — action, age, link, the
+    raise condition's result and the unique authorization phrase; the numbered
+    steps and recommendation stay in `NOW.md`. Every open item is listed
+    somewhere; the remainder names the ones beyond the cap. ScoreDo picks are
+    judgment, not a score dump: start from the score order, skip a routine chore
+    with no clock today and name it in the skipped line, promote a dated or
+    open-item-linked task, and say why. `queued` is an intent signal, not proof a
+    task is due today — check `doDate` against the day, since the app re-queues
+    on its own schedule. Dedupe against open items — one task, one line, never a
+    second ask. Propose only: suggest a completion, a closure or a
+    scoring/priority/date change, never PATCH ScoreDo or close an item yourself.
+    Offer to park a stale item; never park it automatically. Close with any
+    source that failed.
