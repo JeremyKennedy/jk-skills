@@ -670,6 +670,20 @@ def collect_scoredo(cfg, since, until):
 
 # ------------------------------------------------------------------ summary --
 
+def forgejo_repo_name(item, parent=None):
+    """Repo for a Forgejo item: the stamped repo, the parent repo it came from,
+    or the owner/repo parsed out of its URL. The summary must not depend on any
+    one of those being present."""
+    repo = item.get("repo") or parent
+    if repo:
+        return repo
+    parts = [p for p in urllib.parse.urlparse(item.get("url") or "").path.split("/") if p]
+    for i, part in enumerate(parts):
+        if part in ("issues", "pulls") and i >= 2:
+            return f"{parts[i - 2]}/{parts[i - 1]}"
+    return item.get("url") or "?"
+
+
 def print_summary(d):
     w = d["window"]
     print(f"Coordination digest for {d['instance']} · {w['since']} → {w['until']}")
@@ -701,9 +715,14 @@ def print_summary(d):
     if fj and not fj.get("error"):
         print(f"forgejo: {fj.get('item_count', 0)} items moved, "
               f"{sum(len(r['open_pulls']) for r in fj.get('repos') or [])} open PRs")
-        for it in (fj.get("items") or [])[:10]:
+        rows = [(forgejo_repo_name(it, r.get("repo")), it)
+                for r in fj.get("repos") or [] for it in r.get("items") or []]
+        if not rows:
+            rows = [(forgejo_repo_name(it), it) for it in fj.get("items") or []]
+        rows.sort(key=lambda row: row[1].get("updated") or "", reverse=True)
+        for repo, it in rows[:10]:
             kind = "PR" if it.get("is_pr") else "issue"
-            print(f"- {it['repo']} #{it['number']} [{it['state']}] {kind}: {it['title']}")
+            print(f"- {repo} #{it.get('number')} [{it.get('state')}] {kind}: {it.get('title')}")
         for r in fj.get("repos") or []:
             for pr in (r.get("open_pulls") or [])[:5]:
                 print(f"- open PR {r['repo']} #{pr['number']}: {pr['title']} ({pr['head']})")
