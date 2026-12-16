@@ -35,6 +35,33 @@ The wrapper that starts the run archives the home's earlier triage sessions
 - A broken source or cleanup flag already in `BACKLOG.md` gets one line
   ("known: BACKLOG #n"), never the full repeat.
 
+### Proposed closed, waiting and unchecked lines
+
+These lines must say why, not just that a check happened. "Verified again;
+last touch today" is not a reason.
+
+- **Proposed closed:** (a) the exact check and the value it returned that says
+  the item is done ("`GET /api/config` returned 2026.12.2"; "sent mail 12-15
+  10:02 to the gas company with the meter photo"); (b) what that check does not
+  cover, so what would still be open if the user keeps it ("does not show the
+  reply arrived"; "checks the deploy, not that the page renders"); (c) the
+  reply that closes it, or its form row.
+- **Waiting on / unchecked:** what is missing (the event, reply or access not
+  yet seen), the check that would clear it and when it runs next, and for an
+  unchecked item what was tried and why it failed.
+- One line each still, using the compact form "done: <check → value>; not
+  covered: <gap>; close: <reply>". Names alone, or "verified", never stand in
+  for the check.
+
+### Tuning offers
+
+A tuning offer proposes something the form does not already ask. Before
+offering one, check the ask list and the current state: never offer an away
+line when one is set, when the user just said they are back, or when the form
+already asks it; never offer to park or reschedule an item that has its own
+row on the form. When the offer and an ask overlap, keep the ask and drop the
+offer.
+
 ## Stable items and repeats
 
 - Each item keeps its ID and title from the run that created it. Update the
@@ -91,6 +118,11 @@ arrives later in this session.
 - **Away:** the one yes/no question when the calendar suggests a trip.
 - Keep the form to the report's items: at most fifteen ask rows plus the
   groups.
+- **Rating bounds are hard limits of the UI parser:** `score` is an integer 1
+  to 10, `risk` 1 to 5, `value` 1 to 5, on every option of every `Choice`. One
+  value outside its range (a `value: 8`, as on 12-16) makes the parser reject
+  every `Choice`, and the user sees raw source instead of a form. Check every
+  option against these bounds before calling the tool.
 
 After the form opens, send one notification where the harness offers one:
 "Triage: <N> new, <M> urgent, form waiting." Then end the run.

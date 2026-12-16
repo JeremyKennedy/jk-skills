@@ -1,7 +1,7 @@
 ---
 name: jk-coordinate
 description: "Use for coordination state: what's open, project focus, capturing to-dos, and end-of-day/weekly or morning updates."
-version: 1.7.0
+version: 1.7.1
 metadata:
   category: jk
   tags: [coordination, status, todo, triage, daily]
