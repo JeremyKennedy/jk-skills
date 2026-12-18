@@ -1,7 +1,9 @@
 # Morning run: report, form and housekeeping
 
 The skill's "Morning run" section is the procedure; this file holds the rules
-it points to. The home README still wins on shape, length and sources.
+it points to. These rules are shared across every coordination home and win
+over a home README wherever they overlap. The home README still owns that
+home's report shape, length, sources and extra steps.
 
 ## Unattended rules
 

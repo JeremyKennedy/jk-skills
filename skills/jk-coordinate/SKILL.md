@@ -1,7 +1,7 @@
 ---
 name: jk-coordinate
 description: "Use for coordination state: what's open, project focus, capturing to-dos, and end-of-day/weekly or morning updates."
-version: 1.7.1
+version: 1.7.2
 metadata:
   category: jk
   tags: [coordination, status, todo, triage, daily]
@@ -23,10 +23,13 @@ The coordination home depends on what the session is about:
   `~/dev/deadlock/oracle/docs/coordination`.
 - Everything else uses `~/dev/docs/coordination`.
 
-The home's `README.md` is authoritative: it holds that instance's rules, item
-types, ranking, sources, write scope, report length and workflow specifics.
-Read it at the start of every coordination session. If it and this skill
-disagree, the README wins.
+The home's `README.md` owns that instance's sources, write scope, item types,
+ranking, report length and shape, and workflow specifics. Read it at the start
+of every coordination session. For the shared morning-run rules in
+`references/morning-run.md` — closure and waiting evidence, stable IDs and
+`Shown` counters, repeats and tuning offers, the form and its rating bounds,
+and away handling — that reference wins over a home README wherever they
+overlap; the README owns only the home-specific shape, sources and extra steps.
 
 ## State
 
