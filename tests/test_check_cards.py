@@ -77,5 +77,11 @@ def test_late_days_cross_the_new_year():
     assert problems(reply) == ""
 
 
+def test_overdue_days_are_checked_on_clean_up_cards():
+    head, tail = TEMPLATE.split("### Clean up\n", 1)
+    tail = re.sub(r'Badge\("[^"]*", "\w+"\)', 'Badge("9 days overdue", "warning"), Text("Both were planned for 01-02.")', tail, count=1)
+    assert "is 4 days before today" in problems(head + "### Clean up\n" + tail)
+
+
 def test_a_complicated_item_may_take_the_space_it_needs():
     assert problems(TEMPLATE.replace("The clinic asked", "The clinic explained why. " * 40 + "It asked")) == ""
