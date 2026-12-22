@@ -85,6 +85,10 @@ since (a date), then two to four buttons that fit the item:
 - "Park (hidden until <Mon D>)";
 - "Drop it (close with no action)" or "Already handled (close it)".
 
+When the away rules call for asking (a trip on the calendar, no line set, not
+yet answered), that is a Needs you card too: "Set you as away from Dec 26 to
+Jan 4?", with what goes quiet while it is set.
+
 Time-sensitive first, then new or changed, then oldest. At most ten; name the
 rest under Everything else.
 
@@ -138,8 +142,10 @@ prepared (an unsent draft), say so, link it and make finishing it the `primary`.
   `Progress(label, value, max)`, `KeyValue([{label: "", value: ""}])`,
   `Table([columns], [[cells]])`.
 - One error turns the whole block into raw source, so check before posting:
-  write the reply to `<home>/reports/<date>-morning.md` one section at a time (a
-  single large write can run out of output), run
+  write the reply to `<home>/reports/<date>-morning.md` with one
+  command per section: a single write of the whole reply runs out of output and
+  fails. Write it fresh from this run's evidence; an earlier reply is for
+  comparing items, never for copying. Then run
   `python3 <this skill>/scripts/check-cards <that file>`, fix what it reports
   until it passes, then post the file's text unchanged.
 

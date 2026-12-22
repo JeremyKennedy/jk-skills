@@ -65,6 +65,10 @@ line when one is set, when the user just said they are back, or when a card
 already asks it; never offer to park or reschedule an item that has its own
 card. When the offer and an ask overlap, keep the ask and drop the offer.
 
+An offer the user declined ("Leave as is", "Keep open", "Leave it") is not made
+again for 14 days unless the facts changed. Look in the home's log and `NOW.md`
+for the answer first, and record the date with it.
+
 ## Stable items and repeats
 
 - Each item keeps its ID and title from the run that created it. Update the
