@@ -26,9 +26,9 @@ The coordination home depends on what the session is about:
 The home's `README.md` owns that instance's sources, write scope, item types,
 ranking, report length and shape, and workflow specifics. Read it at the start
 of every coordination session. For the shared morning-run rules in
-`references/morning-run.md` — closure and waiting evidence, stable IDs and
-`Shown` counters, repeats and tuning offers, the form and its rating bounds,
-and away handling — that reference wins over a home README wherever they
+`references/morning-run.md` — closure and waiting evidence, stable IDs,
+`Shown` counters and quiet dates, repeats and tuning offers, the card block
+and its outcome buttons, and away handling — that reference wins over a home README wherever they
 overlap; the README owns only the home-specific shape, sources and extra steps.
 
 ## State
@@ -54,8 +54,8 @@ Each home holds the same shape:
 The deadlock home also carries its standup briefs, current state and briefs;
 follow its README and the `standup-prep` format there.
 
-`references/morning-run.md` holds the morning run's form, repeat, away and
-housekeeping rules. Read it before a morning run or when handling its answer.
+`references/morning-run.md` holds the morning run's card block, report, repeat,
+away and housekeeping rules. Read it before a morning run or when handling its answer.
 
 ## Principles
 
@@ -81,22 +81,33 @@ housekeeping rules. Read it before a morning run or when handling its answer.
   in the active home. Dispatch investigation and execution (see Dispatch).
 - **Nothing outbound without the user's OK.** Draft message, ticket, PR and
   document text; post only after approval; log the link afterwards.
-- **Ask with a form.** In OpenChamber, decisions go on a form
-  (`openchamber_render` with `ui`): `awaitAnswer` when the user is in the
-  session, `answerLater` from an unattended run. Rate every option, put the
-  recommendation first and give the trade-off in one line. Where there is no
-  form, use the harness's question tool; an unattended run without either leaves
-  the authorization phrase in `NOW.md` and the report.
+- **Ask with a form.** In OpenChamber, several separate decisions go in one
+  fenced `openui-lang` reply block: one `Card` per item, one `Button` per
+  option whose label names the outcome, the recommendation marked `primary`,
+  and a legend card telling the user to press **Send chosen**. Choices only
+  choose until every card has an answer or the user presses Send chosen, so
+  partial answers are fine and the block is the answer-later form of an
+  unattended run. A single direction choice (scope, approach, a trade-off)
+  uses `openchamber_render` with `ui` (`awaitAnswer` when the user is in the
+  session, `answerLater` from an unattended run), rated and with the trade-off
+  in one line. Where there is no form, use the harness's question tool; an
+  unattended run without either leaves the authorization phrase in `NOW.md`
+  and the report.
 - **Every needs-you item is ready to act on.** Never hand the user a bare
   question. Give the action in plain words, at most three numbered next steps
   naming the accounts and files involved, what you would do with the trade-off
   in one line, and an authorization phrase that names the action ("book the
-  car", "send PIPEDA") and differs from every other pending item's. On a form,
-  the item's row is the authorization; the phrase stays in `NOW.md`.
+  car", "send PIPEDA") and differs from every other pending item's. On a card,
+  each button label names its outcome in plain words (never a bare "Do it"),
+  the card carries its own brief, evidence, recommendation and next step, and
+  the item's row is the authorization; the phrase stays in `NOW.md`. Include
+  "Look into this first" when a read-only check belongs before action, "Hand
+  to a session" when a Build session should carry it, and "I know — still
+  owed" on task-app cards the user already knows about.
 - **Plain words, no bare codes.** A title says what the thing is to someone
   seeing it for the first time ("decide whether to rebase the forked checkout",
   not "RB-2"). A code or nickname is a filing aid and always carries a short
-  gloss next to it, in chat, on the form and in the files.
+  gloss next to it, in chat, on the card and in the files.
 - **Raise only what is actionable.** Every item carries a `Raise when:`
   condition: the predicate, the source that can check it, and the last result.
   Check it before raising, and escalate before giving up — direct HTTP, then a
@@ -117,7 +128,7 @@ housekeeping rules. Read it before a morning run or when handling its answer.
   operations into one line unless one failed or shipped something notable. Pull
   it from the log, the standup log and the collector, not from memory.
 - **Short in chat, detailed in files.** The user rarely reads the docs; the
-  chat answer and the form are what they see.
+  chat answer and the card block are what they see.
 
 ## What's open (`/open`)
 
@@ -132,7 +143,8 @@ housekeeping rules. Read it before a morning run or when handling its answer.
    numbered next steps, `Recommendation:` with the trade-off, and the
    `Raise when:` result. Aim under about 30 lines; if the queue is longer, say
    how many items are left and offer the full list.
-4. In OpenChamber, end with a form over those items (`awaitAnswer`) instead of
+4. In OpenChamber, end with one `openui-lang` card block over those items (the
+   same Card/Button pattern and legend as the morning form) instead of
    authorization phrases; elsewhere give each item's phrase. Handle the answer
    as in Answers.
 
@@ -165,22 +177,27 @@ and "source: the user". If it's unclear where it belongs, add it to the
 
 ## Answers
 
-When a form answer or a reply about listed items arrives:
+When a form answer, a card answer or a reply about listed items arrives:
 
 1. Record each decision on its item in `NOW.md`, and in the item's STATUS and
-   log, with the date and "source: the user". A note on a row is the user's
-   instruction for that item.
+   log, with the date and "source: the user". A note on a card is the user's
+   instruction for that item; a card sent with no choice is not a decision.
 2. Apply it as `references/morning-run.md` describes: close, park, skip,
-   explain, a task-app change, or "do it" / "hand to a session", which starts a
-   Build session (see Dispatch) with the item's next steps as the brief.
+   explain, a task-app change (done, do date or quiet), a first-person outcome
+   ("I'll … now"), "look into this first" (read-only, report back), or "hand to
+   a session" / task the named session (see Dispatch).
 3. Save, push the home repo, and reply in a few lines: what was recorded, what
    started (with session links), and what still waits.
 
 ## Dispatch
 
-- **Bounded work** (investigate, check, draft): a subagent. Give it full
-  context, its exact write scope, and read-only rules otherwise. Save its
-  result.
+- **Bounded work** (investigate, check, draft, a concrete action a card answer
+  authorized): a subagent. Moderately prefer a subagent over doing it in the
+  main thread: give it full context, its exact write scope, and read-only
+  rules otherwise, and keep only the decision record and the reply in the main
+  thread. Save its result. A card's "Look into this first" dispatches bounded
+  read-only work; a first-person outcome button authorizes exactly the bounded
+  action its label states and is dispatched the same way.
 - **Long or hands-on work** (PR fixes, migrations, imports): a separate Build
   session the user can open in OpenChamber. In an OpenChamber session the
   `openchamber` tool does it in one call: `session.create` with `title`,
@@ -198,17 +215,19 @@ When a form answer or a reply about listed items arrives:
   The brief must stand alone: goal, links, constraints, what "done" means, and
   "append a log.md entry to <home>/initiatives/<slug>/log.md when your work
   changes its state". Record the session ID under In progress in STATUS.
-- Dispatch only on the user's word: a form answer, a reply, or an explicit
-  request. An unattended run never starts, messages or steers another session.
+- Dispatch only on the user's word: a card answer, a reply, or an explicit
+  request. An unattended run never starts, messages or steers another session,
+  and it never dispatches until the answer arrives.
 - Never start imports, applies, deployments or production writes yourself.
   Those need an explicit go inside the Build session.
 
 ## Closing
 
 Propose closing with evidence, and always state the **last touch** (anyone's
-most recent activity, and the user's own) with dates and links. Ask on the form,
-or the question tool elsewhere, as a multi-select. On confirmation, rewrite
-STATUS from `templates/STATUS-closed.md`, log it, commit.
+most recent activity, and the user's own) with dates and links. Ask on the card
+block (a group card may carry several closures; a note may name individual
+ones), or the question tool elsewhere. On confirmation, rewrite STATUS from
+`templates/STATUS-closed.md`, log it, commit.
 
 ## End of day (`/eod`)
 
@@ -256,6 +275,6 @@ Read `references/morning-run.md` first.
    commands.
 10. Deadlock: follow its README's standup procedure and refresh the current
     state.
-11. Post the report in the home README's shape and length, following the
-    reference's report rules, then open the run's one form and send the
-    notification. Close with any source that failed.
+11. Post the triage as the reference's one `openui-lang` card block in the
+    reply (it is the report and the form), then send the notification. Close
+    with any source that failed.
