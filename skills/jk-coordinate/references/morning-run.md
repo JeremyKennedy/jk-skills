@@ -105,8 +105,10 @@ on it is one Clean up card that offers the hand-off and the read-only look.
 
 - `Away until: YYYY-MM-DD` near the top of `NOW.md` marks the user as away.
   The user sets it in plain words ("on vacation until Jan 4", in a reply or a
-  card note), or by answering yes when the run sees a trip or vacation on the
-  calendar with no line set and asks once. "I'm back" clears it; it expires
+  card note), or by answering yes when the run sees the user's own multi-day
+  vacation on the calendar with no line set and asks once. Check whose trip it
+  is: a shared calendar also holds other people's flights. A drive, a short
+  visit or a holiday is not a reason to ask. "I'm back" clears it; it expires
   after its date.
 - While away, the report leads with what moved (Done, new and changed items),
   then deadlines within 48 hours, outages and trip items. Everything else is

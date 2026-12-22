@@ -85,9 +85,9 @@ since (a date), then two to four buttons that fit the item:
 - "Park (hidden until <Mon D>)";
 - "Drop it (close with no action)" or "Already handled (close it)".
 
-When the away rules call for asking (a trip on the calendar, no line set, not
-yet answered), that is a Needs you card too: "Set you as away from Dec 26 to
-Jan 4?", with what goes quiet while it is set.
+When the away rules call for asking (the user's own vacation, no line set, not
+yet answered), that is a Needs you card too: "Set you as away from Mar 3 to
+Mar 12?", with whose calendar entry shows it and what goes quiet while it is set.
 
 Time-sensitive first, then new or changed, then oldest. At most ten; name the
 rest under Everything else.
