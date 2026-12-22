@@ -30,7 +30,6 @@ PLUMBING = [
     (re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}\b|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{8,40}\b"), "a raw ID or hash"),
     (re.compile(r"(?<![\w/])~?/\w[\w.-]*/\w"), "a file path"),
 ]
-MAX_TEXT, MAX_ROW, MAX_CELL, MAX_TITLE, MAX_BUTTON = 240, 110, 70, 60, 80
 ASK_ROWS = ["Evidence", "Next step", "Waiting since"]
 
 TOKEN = re.compile(
@@ -195,34 +194,32 @@ def strings(node):
 
 
 def check_wording(root, report):
-    """Report anything the user would read that is plumbing or too long."""
+    """Report anything the user would read that is plumbing."""
 
-    def look(kind, text, limit):
+    def look(kind, text):
         shown = LINK_TARGET.sub("]", str(text)).replace("[", "").replace("]", "")
         for pattern, what in PLUMBING:
             if pattern.search(shown):
                 report(f"{kind} shows {what}: {shown[:70]!r}")
                 break
-        if len(shown) > limit:
-            report(f"{kind} is {len(shown)} characters, limit {limit}: {shown[:50]!r}")
 
     for node in walk(root):
         if node.name in ("Text", "Callout"):
-            look(node.name, node.arg(0, ""), MAX_TEXT)
+            look(node.name, node.arg(0, ""))
         elif node.name == "Card":
-            look("Card title", node.arg(0, ""), MAX_TITLE)
+            look("Card title", node.arg(0, ""))
         elif node.name == "Button":
-            look("Button", node.arg(0, ""), MAX_BUTTON)
+            look("Button", node.arg(0, ""))
         elif node.name == "KeyValue":
             for row in node.arg(0, []):
                 value = str(row.get("value", ""))
                 if LINK_TARGET.search(value):
                     report(f"KeyValue row {row.get('label')!r} holds a link; it shows as typed, move it to the Text")
-                look(f"KeyValue row {row.get('label')!r}", value, MAX_ROW)
+                look(f"KeyValue row {row.get('label')!r}", value)
         elif node.name == "Table":
             for row in node.arg(1, []):
                 for cell in row if isinstance(row, list) else []:
-                    look("Table cell", cell, MAX_CELL)
+                    look("Table cell", cell)
 
 
 def check_days_late(card, today, say):
@@ -283,6 +280,8 @@ def check_card(section, card, today, report):
         say("every button needs the item ID as its value, the same on each")
     elif values and str(next(iter(values))) in title:
         say("the title shows the item ID")
+    if re.search(r"#\d", title):
+        say("the title shows a pull request or issue number; say what it is")
     for button in buttons:
         label = str(button.arg(0, ""))
         if not re.search(r"\([^()]+\)$", label) and not PLAIN_LABELS.fullmatch(label):
@@ -305,6 +304,8 @@ def check_card(section, card, today, report):
         say("task cards stay compact: badges, one line of text, buttons")
     if section == "Tasks slipping":
         check_days_late(card, today, say)
+        if not any(str(button.arg(0, "")).startswith("Still owed") for button in buttons):
+            say('needs a "Still owed" button')
     if buttons and str(buttons[0].arg(0, "")).startswith("Keep open"):
         say('"Keep open" is not a recommendation; lead with what to do')
     if section == "Clean up" and not kinds & {"KeyValue", "Table", "Text"}:

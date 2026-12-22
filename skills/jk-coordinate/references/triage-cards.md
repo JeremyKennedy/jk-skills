@@ -25,8 +25,9 @@ Outside the blocks write only the headings, plus one line for a failed source.
 - **Nobody is "I".** The reader cannot tell whether "I" is them or the agent.
   "You" and "your" always mean the user. Name every other actor: "this
   session", "a new session", "the session that wrote it".
-- **The title says what the thing is** in plain words, with no item ID, task-app
-  prefix or status. Titles are unique within a block: the title is what the
+- **The title says what the thing is** to someone who has never seen it: "Two
+  fixes merged into OpenChamber", not "Upstream child-hold fix (#8941)". No item
+  ID, pull request number, task-app prefix or status. Titles are unique within a block: the title is what the
   answer comes back under. The item ID is the `value` of every button on the
   card, the same one on each.
 - **Say each fact once.** Text gives the situation, the callout gives the
@@ -35,9 +36,12 @@ Outside the blocks write only the headings, plus one line for a failed source.
   field names, mail IDs or session IDs in anything the user reads. Link the
   thing instead: `[drafted reply](openchamber://session/ses_...)`,
   `[site #12](https://...)`. The full evidence stays in `NOW.md`.
-- **Short.** At most 240 characters for a `Text`, 110 for a `KeyValue` value, 70
-  for a table cell, 60 for a title, 80 for a button. A `KeyValue` value is plain
-  text: links and Markdown show as typed, so put links in the `Text`.
+- **As long as the item needs.** Most cards need two or three sentences. A
+  complicated one gets the room to be understood: what happened, what the choice
+  changes, what goes wrong either way. Cut repetition and trivia, never the
+  context the user needs to decide.
+- **`KeyValue` values are plain text:** links and Markdown show as typed, so put
+  links in the `Text`.
 - **One `primary` button per card,** first, and it matches the recommendation.
   The others are `secondary`.
 - **Button labels are `Outcome (who does what, or what happens next)`:**
@@ -73,7 +77,7 @@ its link, and one line for routine runs.
 `Row` of badges, `Text` (two or three sentences, with links), `Callout` titled
 "Recommendation" with the advice and its trade-off (`warning` when urgent,
 otherwise `info`), `KeyValue` with exactly Evidence, Next step and Waiting
-since, then two to four buttons that fit the item:
+since (a date), then two to four buttons that fit the item:
 
 - the recommended outcome;
 - "Look into it first (<the read-only check>)";
@@ -93,6 +97,8 @@ date and the task link, and the buttons. No callout or table.
 - "Done (marked done in <task app>)";
 - "Move it (put the date in a note)";
 - "Delete it (removed from <task app>)", or the action that would finish it.
+
+"Still owed" is on every task card.
 
 Only tasks that are past their date or tied to an open ask, at most six. A task
 the user has already queued, or one with a future `Quiet until:`, never gets a

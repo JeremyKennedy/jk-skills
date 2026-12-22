@@ -51,7 +51,8 @@ def test_the_documented_template_passes():
         ("The clinic asked", "The clinic `mail` asked", "shows code formatting"),
         ("The clinic asked", "The clinic mail StkrH6OfQF4V asked", "shows a mail ID"),
         ("Form never sent", "Form in /etc/systemd/system never sent", "shows a file path"),
-        ("The clinic asked", "The clinic " + "really " * 40 + "asked", "limit 240"),
+        ('Card("Printer return"', 'Card("Printer return (#42)"', "issue number"),
+        ('"Still owed (stays open, quiet for 7 days)"', '"Finish it (this session orders the part)"', 'needs a "Still owed" button'),
         ("Courier picked it up 01-05", "[Courier](https://example.com) picked it up", "holds a link"),
         ('"Close it", "primary"', '"Keep open", "primary"', "not a recommendation"),
         ('Text("**Failed sources:** none.")', 'Details("More", [Text("none")])', "Details is not part of the layout"),
@@ -74,3 +75,7 @@ def test_ordinary_words_and_links_are_not_plumbing():
 def test_late_days_cross_the_new_year():
     reply = TEMPLATE.replace("Planned for 01-02", "Planned for 12-30").replace("4 days late", "7 days late")
     assert problems(reply) == ""
+
+
+def test_a_complicated_item_may_take_the_space_it_needs():
+    assert problems(TEMPLATE.replace("The clinic asked", "The clinic explained why. " * 40 + "It asked")) == ""

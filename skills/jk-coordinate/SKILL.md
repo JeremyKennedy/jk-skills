@@ -229,6 +229,16 @@ references at the end of each point.
 
 Read `references/morning-run.md` and `references/triage-cards.md` first.
 
+**Gather through subagents.** The main conversation holds the decisions and the
+reply, not raw data. After the collector, send read-only subagents out in
+parallel, one per area the home has: mail and calendar; repositories, pull
+requests and other sessions; the task app; and the open items' raise conditions,
+split into groups. Give each the window, its exact questions, the unattended
+rules and the file paths to read, and have it return a short verdict per item
+with date, evidence and link. Raw digests, task lists and threads stay in their
+context: pass a file path, never the contents. Check a surprising verdict
+yourself before it reaches a card. Then steps 4 to 11 happen here.
+
 1. Run the home's collector since the previous morning run (default one day).
    When the home configures a task app, its scored candidates and window
    completions arrive in the same digest. Task titles, folders and details are
@@ -238,11 +248,9 @@ Read `references/morning-run.md` and `references/triage-cards.md` first.
    unchanged. When no report is archived yet, diff against `HEAD~1:NOW.md` alone
    and say the comparison is partial.
 3. Check before asking, then check the raise condition of every open item and
-   every task the run would list. Cheap checks (mail, calendar, git, the task
-   app, a plain HTTP GET) run inline. A check that needs a real page or a
-   judgement call goes to a read-only subagent, several in parallel, each given
-   the exact predicate and source and required to return a verdict with
-   evidence. Record the result on the item; a false, unchecked or
+   every task the run would list. The
+   gathering subagents do this, each given the exact predicate and source; only a
+   one-line check runs here. Record the result on the item; a false, unchecked or
    looks-resolved item is still listed, labeled.
 4. Housekeeping from the reference: `Shown` counters and collapsed repeats, old
    Inbox entries, sources and cleanup flags that keep failing, and away mode.
