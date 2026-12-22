@@ -184,6 +184,10 @@ When a form answer, a card answer or a reply about listed items arrives:
   authorized): moderately prefer a subagent over the main conversation. Give it
   full context, its exact write scope, and read-only rules otherwise. Save its
   result; keep only the decision record and the reply here.
+- **At most two subagents at once,** in a morning run and when applying answers,
+  unless the home README sets another number. A local model serves few requests
+  at a time and other jobs share it; more agents only make each one slower.
+  Queue the rest, and never let a subagent start its own.
 - **Long or hands-on work** (PR fixes, migrations, imports): a separate Build
   session the user can open in OpenChamber. In an OpenChamber session the
   `openchamber` tool does it in one call: `session.create` with `title`,
@@ -230,10 +234,11 @@ references at the end of each point.
 Read `references/morning-run.md` and `references/triage-cards.md` first.
 
 **Gather through subagents.** The main conversation holds the decisions and the
-reply, not raw data. After the collector, send read-only subagents out in
-parallel, one per area the home has: mail and calendar; repositories, pull
-requests and other sessions; the task app; and the open items' raise conditions,
-split into groups. Give each the window, its exact questions, the unattended
+reply, not raw data. After the collector, send out read-only subagents, one per
+area the home has: mail and calendar; repositories, pull requests and other
+sessions; the task app; and the open items' raise conditions, split into groups.
+Run at most two at a time and start the next when one returns (see Dispatch).
+Give each the window, its exact questions, the unattended
 rules and the file paths to read, and have it return a short verdict per item
 with date, evidence and link. Raw digests, task lists and threads stay in their
 context: pass a file path, never the contents. Check a surprising verdict
