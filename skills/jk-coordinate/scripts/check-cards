@@ -8,6 +8,7 @@ Stdlib only: the run has no OpenUI parser, so this covers the mistakes that
 break a block or the agreed layout, not the whole language.
 """
 
+import datetime
 import re
 import sys
 
@@ -21,6 +22,15 @@ BANNED = {"Tabs", "Tab", "Details", "Choice"}
 TONES = {"neutral", "info", "success", "warning", "error"}
 PLAIN_LABELS = re.compile(r"(Close|Keep|Leave)\b[^()]*")
 FIRST_PERSON = re.compile(r"\b(?:I|I'(?:ll|m|ve|d)|me|my|mine|myself)\b")
+LINK_TARGET = re.compile(r"\]\([^)]*\)")
+PLUMBING = [
+    (re.compile(r"`"), "code formatting"),
+    (re.compile(r"\bses_\w+"), "a session ID"),
+    (re.compile(r"\bSt[\w-]*(?:[A-Z0-9][a-z]|[a-z][A-Z0-9])[\w-]*\d[\w-]*\b|\bSt(?=[\w-]{10}\b)(?=[\w-]*[A-Z0-9])[\w-]{10}\b"), "a mail ID"),
+    (re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}\b|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{8,40}\b"), "a raw ID or hash"),
+    (re.compile(r"(?<![\w/])~?/\w[\w.-]*/\w"), "a file path"),
+]
+MAX_TEXT, MAX_ROW, MAX_CELL, MAX_TITLE, MAX_BUTTON = 240, 110, 70, 60, 80
 ASK_ROWS = ["Evidence", "Next step", "Waiting since"]
 
 TOKEN = re.compile(
@@ -184,7 +194,68 @@ def strings(node):
             yield from strings(item)
 
 
-def check_card(section, card, report):
+def check_wording(root, report):
+    """Report anything the user would read that is plumbing or too long."""
+
+    def look(kind, text, limit):
+        shown = LINK_TARGET.sub("]", str(text)).replace("[", "").replace("]", "")
+        for pattern, what in PLUMBING:
+            if pattern.search(shown):
+                report(f"{kind} shows {what}: {shown[:70]!r}")
+                break
+        if len(shown) > limit:
+            report(f"{kind} is {len(shown)} characters, limit {limit}: {shown[:50]!r}")
+
+    for node in walk(root):
+        if node.name in ("Text", "Callout"):
+            look(node.name, node.arg(0, ""), MAX_TEXT)
+        elif node.name == "Card":
+            look("Card title", node.arg(0, ""), MAX_TITLE)
+        elif node.name == "Button":
+            look("Button", node.arg(0, ""), MAX_BUTTON)
+        elif node.name == "KeyValue":
+            for row in node.arg(0, []):
+                value = str(row.get("value", ""))
+                if LINK_TARGET.search(value):
+                    report(f"KeyValue row {row.get('label')!r} holds a link; it shows as typed, move it to the Text")
+                look(f"KeyValue row {row.get('label')!r}", value, MAX_ROW)
+        elif node.name == "Table":
+            for row in node.arg(1, []):
+                for cell in row if isinstance(row, list) else []:
+                    look("Table cell", cell, MAX_CELL)
+
+
+def check_days_late(card, today, say):
+    texts = " ".join(str(node.arg(0, "")) for node in walk(card) if node.name in ("Text", "Badge"))
+    planned = re.search(r"(?:Planned for|Due) (\d{2})-(\d{2})", texts)
+    late = re.search(r"(\d+) days? late", texts)
+    if not (today and planned and late):
+        return
+    try:
+        date = datetime.date(today.year, int(planned.group(1)), int(planned.group(2)))
+        if date > today:
+            date = date.replace(year=today.year - 1)
+    except ValueError:
+        say("has a planned date that does not exist")
+        return
+    if (today - date).days != int(late.group(1)):
+        say(f"says {late.group(0)}, but {date:%m-%d} is {(today - date).days} days before today")
+
+
+def heading_date(heading):
+    """The date in `Triage, Tue Dec 22`, in the year nearest now with that weekday."""
+    now = datetime.date.today().year
+    for year in (now, now - 1, now + 1, now - 2, now + 2, now - 3, now + 3):
+        try:
+            date = datetime.datetime.strptime(f"{heading} {year}", "Triage, %a %b %d %Y").date()
+        except ValueError:
+            continue
+        if f"{date:%a}" == heading.split()[1]:
+            return date
+    return None
+
+
+def check_card(section, card, today, report):
     title = card.arg(0)
     if not isinstance(title, str) or not title.strip():
         report("a card has no title")
@@ -232,6 +303,10 @@ def check_card(section, card, report):
             say("needs a Text with the situation")
     if section == "Tasks slipping" and kinds & {"Callout", "KeyValue", "Table"}:
         say("task cards stay compact: badges, one line of text, buttons")
+    if section == "Tasks slipping":
+        check_days_late(card, today, say)
+    if buttons and str(buttons[0].arg(0, "")).startswith("Keep open"):
+        say('"Keep open" is not a recommendation; lead with what to do')
     if section == "Clean up" and not kinds & {"KeyValue", "Table", "Text"}:
         say("needs its evidence")
 
@@ -242,13 +317,17 @@ def check(reply):
     pieces = re.split(r"^### +(.+?) *$", reply, flags=re.M)
     if pieces[0].strip():
         problems.append("text before the first heading; start with ### Triage, <date>")
-    seen, counts, stats = [], {}, {}
+    seen, counts, stats, today = [], {}, {}, None
     for heading, body in zip(pieces[1::2], pieces[2::2]):
         section = "Triage" if re.match(r"Triage, \w{3} \w{3} \d{1,2}$", heading) else heading
         if section not in SECTIONS:
             problems.append(f"unknown heading {heading!r}")
             continue
         seen.append(section)
+        if section == "Triage":
+            today = heading_date(heading)
+            if today is None:
+                problems.append(f"the weekday in {heading!r} does not match its date")
         blocks = fence.findall(body)
         if len(blocks) != 1:
             problems.append(f"{section}: needs exactly one openui-lang block, found {len(blocks)}")
@@ -275,12 +354,15 @@ def check(reply):
         for text in strings(root):
             if FIRST_PERSON.search(text):
                 report(f"first person in {text[:70]!r}; name who acts")
+        check_wording(root, report)
         cards = [node for node in nodes if node.name == "Card"]
+        if section == "Triage" and [getattr(n, "name", "") for n in root.arg(0, [])] != ["Row", "Card"]:
+            report("holds only the Row of counts and the Done card")
         titles = [card.arg(0) for card in cards]
         for title in sorted({str(t) for t in titles if titles.count(t) > 1}):
             report(f"two cards are titled {title!r}")
         for card in cards:
-            check_card(section, card, report)
+            check_card(section, card, today, report)
         counts[section] = len(cards)
         for node in nodes:
             if node.name == "Stat":

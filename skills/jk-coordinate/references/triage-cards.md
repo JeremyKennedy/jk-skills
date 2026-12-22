@@ -6,7 +6,7 @@ heading, in this order. Leave out a section that has no cards.
 
 | Heading | Block holds | Buttons |
 |---|---|---|
-| `### Triage, <Ddd Mon D>` | a `Row` of `Stat` counts, then the Done card | none |
+| `### Triage, <Ddd Mon D>` | a `Row` of four `Stat` counts, then the Done card, nothing else | none |
 | `### Needs you` | one card per ask | yes |
 | `### Tasks slipping` | one card per late or linked task | yes |
 | `### Clean up` | finished items to close, passed-over asks, broken upkeep | yes |
@@ -31,6 +31,13 @@ Outside the blocks write only the headings, plus one line for a failed source.
   card, the same one on each.
 - **Say each fact once.** Text gives the situation, the callout gives the
   advice, the table gives the evidence. None repeats another.
+- **Plain words, no plumbing.** No code formatting, file paths, commit hashes,
+  field names, mail IDs or session IDs in anything the user reads. Link the
+  thing instead: `[drafted reply](openchamber://session/ses_...)`,
+  `[site #12](https://...)`. The full evidence stays in `NOW.md`.
+- **Short.** At most 240 characters for a `Text`, 110 for a `KeyValue` value, 70
+  for a table cell, 60 for a title, 80 for a button. A `KeyValue` value is plain
+  text: links and Markdown show as typed, so put links in the `Text`.
 - **One `primary` button per card,** first, and it matches the recommendation.
   The others are `secondary`.
 - **Button labels are `Outcome (who does what, or what happens next)`:**
@@ -54,6 +61,12 @@ done · `neutral` a plain fact. One or two badges, in a `Row` when two.
 Use one where the numbers are real and never as decoration: `Progress` for a
 part of a known whole ("14 of 22 changes apply cleanly"), `Table` for three or
 more parallel entries.
+
+## Triage
+
+The four counts match the cards below; only Needs you takes a delta ("2 new or
+changed"). The Done card has at most five `Text` lines, one per area, each with
+its link, and one line for routine runs.
 
 ## Needs you
 
@@ -83,15 +96,17 @@ date and the task link, and the buttons. No callout or table.
 
 Only tasks that are past their date or tied to an open ask, at most six. A task
 the user has already queued, or one with a future `Quiet until:`, never gets a
-card; count and name it under Quiet tasks. Count days late from the do or due
-date to today. A home with no task app has no such section.
+card; count and name it under Quiet tasks. Days late is today's date minus the
+planned date: planned 12-16, today 12-22, 6 days late. When something is already
+prepared (an unsent draft), say so, link it and make finishing it the `primary`. A home with no task app has no such section.
 
 ## Clean up
 
 - **Looks finished:** a badge ("Looks done", "Partly done"), a `KeyValue` with
   Done (the check and what it returned) and Still open (what the check does not
-  cover), and "Close it", "Keep open", plus a look or hand-off when Still open
-  names something worth checking.
+  cover, or "Nothing"), and "Close it", "Keep open". When Still open names
+  something worth doing, the look or hand-off is the `primary`; "Keep open"
+  never is.
 - **Passed-over asks:** one card for all of them, with a two-column `Table` (Ask,
   Where it stands), a recommendation, and park, look and drop buttons.
 - **Broken upkeep:** a badge with the first date seen, a `KeyValue` with Problem
@@ -101,9 +116,11 @@ date to today. A home with no task app has no such section.
 ## No action needed
 
 - **Waiting on others:** a `Table` with Who, Waiting for, and Latest (the last
-  check and its result, and the next check date).
+  result and the next check date). Only things another person or company has to
+  do; a check of your own systems belongs under Clean up or Everything else.
 - **Everything else:** Quiet tasks, In progress, and Failed sources ("none" when
-  none), one `Text` each.
+  none), one `Text` each. Name the few that matter and give a count with a link
+  to `NOW.md` for the rest.
 
 ## Language limits
 
@@ -115,7 +132,8 @@ date to today. A home with no task app has no such section.
   `Progress(label, value, max)`, `KeyValue([{label: "", value: ""}])`,
   `Table([columns], [[cells]])`.
 - One error turns the whole block into raw source, so check before posting:
-  write the reply to `<home>/reports/<date>-morning.md`, run
+  write the reply to `<home>/reports/<date>-morning.md` one section at a time (a
+  single large write can run out of output), run
   `python3 <this skill>/scripts/check-cards <that file>`, fix what it reports
   until it passes, then post the file's text unchanged.
 

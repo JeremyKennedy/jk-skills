@@ -45,6 +45,15 @@ def test_the_documented_template_passes():
         ('Badge("4 days late", "warning")', 'Badge("4 days late", "red")', "unknown tone"),
         ("### Clean up\n", "### Clean up\n\nTwo things look finished.\n", "text outside the block"),
         ("### Tasks slipping", "### Tasks", "unknown heading"),
+        ("Planned for 01-02", "Planned for 01-01", "is 5 days before today"),
+        ("Triage, Tue Jan 6", "Triage, Tue Feb 30", "does not match its date"),
+        ("The clinic asked", "The clinic (ses_d742f272dffe) asked", "shows a session ID"),
+        ("The clinic asked", "The clinic `mail` asked", "shows code formatting"),
+        ("The clinic asked", "The clinic mail StkrH6OfQF4V asked", "shows a mail ID"),
+        ("Form never sent", "Form in /etc/systemd/system never sent", "shows a file path"),
+        ("The clinic asked", "The clinic " + "really " * 40 + "asked", "limit 240"),
+        ("Courier picked it up 01-05", "[Courier](https://example.com) picked it up", "holds a link"),
+        ('"Close it", "primary"', '"Keep open", "primary"', "not a recommendation"),
         ('Text("**Failed sources:** none.")', 'Details("More", [Text("none")])', "Details is not part of the layout"),
         ("### Triage, Tue Jan 6", "Here is the triage.\n\n### Triage, Tue Jan 6", "text before the first heading"),
     ],
@@ -52,3 +61,16 @@ def test_the_documented_template_passes():
 def test_a_layout_mistake_is_named(old, new, expected):
     assert TEMPLATE.count(old) >= 1
     assert expected in problems(TEMPLATE.replace(old, new, 1))
+
+
+def test_ordinary_words_and_links_are_not_plumbing():
+    reply = TEMPLATE.replace(
+        "The clinic asked",
+        "Standard Stripe Station 2-2099000042340 24/7 [draft](openchamber://session/ses_d742f272dffe), the clinic asked",
+    )
+    assert problems(reply) == ""
+
+
+def test_late_days_cross_the_new_year():
+    reply = TEMPLATE.replace("Planned for 01-02", "Planned for 12-30").replace("4 days late", "7 days late")
+    assert problems(reply) == ""
