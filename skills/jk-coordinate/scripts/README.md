@@ -107,3 +107,11 @@ to judge what belongs in a triage, never to dump it.
   no score (for example one the scorer does not rank) is left out of
   `candidates`.
 - Session sources read only what exists locally on this host.
+
+## check-cards
+
+`check-cards <reply.md>` checks a triage reply against the layout in
+`references/triage-cards.md` (sections, card parts, button labels, unique
+titles, counts) and the syntax mistakes that turn a block into raw source. It
+prints one problem per line and exits 1, or a count per section and exits 0.
+Stdlib only; it covers the components the layout uses, not all of openui-lang.

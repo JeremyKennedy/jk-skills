@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Check a morning triage reply against references/triage-cards.md.
+
+Usage: check-cards <reply.md>
+
+Prints one line per problem and exits 1, or prints a summary and exits 0.
+Stdlib only: the run has no OpenUI parser, so this covers the mistakes that
+break a block or the agreed layout, not the whole language.
+"""
+
+import re
+import sys
+
+SECTIONS = ["Triage", "Needs you", "Tasks slipping", "Clean up", "No action needed"]
+ACTION_SECTIONS = {"Needs you", "Tasks slipping", "Clean up"}
+COMPONENTS = {
+    "Stack", "Row", "Card", "Text", "Badge", "Callout", "KeyValue", "Table",
+    "Stat", "Progress", "Button",
+}
+BANNED = {"Tabs", "Tab", "Details", "Choice"}
+TONES = {"neutral", "info", "success", "warning", "error"}
+PLAIN_LABELS = re.compile(r"(Close|Keep|Leave)\b[^()]*")
+FIRST_PERSON = re.compile(r"\b(?:I|I'(?:ll|m|ve|d)|me|my|mine|myself)\b")
+ASK_ROWS = ["Evidence", "Next step", "Waiting since"]
+
+TOKEN = re.compile(
+    r"""\s*(?:(?P<string>"(?:\\.|[^"\\])*")|(?P<number>-?\d+(?:\.\d+)?)"""
+    r"""|(?P<name>[A-Za-z_]\w*)|(?P<punct>[()\[\]{},:=]))"""
+)
+
+
+class Bad(Exception):
+    pass
+
+
+class Call:
+    def __init__(self, name, args):
+        self.name = name
+        self.args = args
+
+    def arg(self, index, default=None):
+        return self.args[index] if index < len(self.args) else default
+
+
+class Ref(str):
+    pass
+
+
+def tokens(line):
+    found, at = [], 0
+    while line[at:].strip():
+        match = TOKEN.match(line, at)
+        if not match:
+            raise Bad(f"cannot read from: {line[at:at + 40].strip()!r} (unescaped quote?)")
+        found.append((match.lastgroup, match.group(match.lastgroup)))
+        at = match.end()
+    return found
+
+
+def unquote(raw):
+    escapes = {"n": "\n", "t": "\t"}
+    return re.sub(r"\\(.)", lambda m: escapes.get(m.group(1), m.group(1)), raw[1:-1])
+
+
+def parse(items):
+    """Parse one expression from a token list, consuming it from the front."""
+
+    def take(expected=None):
+        if not items:
+            raise Bad("ends too early (missing bracket?)")
+        token = items.pop(0)
+        if expected and token[1] != expected:
+            raise Bad(f"expected {expected!r}, found {token[1]!r}")
+        return token
+
+    def series(close, read):
+        out = []
+        while items and items[0][1] != close:
+            out.append(read())
+            if items and items[0][1] == ",":
+                take()
+            elif not items or items[0][1] != close:
+                raise Bad(f"missing comma or {close!r} (unescaped quote?)")
+        take(close)
+        return out
+
+    def pair():
+        kind, key = take()
+        take(":")
+        return (unquote(key) if kind == "string" else key, value())
+
+    def value():
+        kind, text = take()
+        if kind == "string":
+            return unquote(text)
+        if kind == "number":
+            return float(text)
+        if text == "[":
+            return series("]", value)
+        if text == "{":
+            return dict(series("}", pair))
+        if kind == "name":
+            if items and items[0][1] == "(":
+                take()
+                return Call(text, series(")", value))
+            if items and items[0][1] == ":":
+                raise Bad(f"named argument {text!r}; arguments go by position")
+            if text in ("true", "false", "null"):
+                return text
+            return Ref(text)
+        raise Bad(f"unexpected {text!r}")
+
+    result = value()
+    if items:
+        raise Bad(f"extra text after the statement: {items[0][1]!r}")
+    return result
+
+
+def parse_block(source):
+    names = {}
+    for line in source.splitlines():
+        if not line.strip():
+            continue
+        match = re.match(r"([A-Za-z_]\w*)\s*=\s*(.*)$", line)
+        if not match:
+            raise Bad(f"not a `name = ...` line: {line[:50]!r}")
+        name = match.group(1)
+        if name in names:
+            raise Bad(f"{name!r} is defined twice")
+        try:
+            names[name] = parse(tokens(match.group(2)))
+        except Bad as error:
+            raise Bad(f"{name}: {error}") from None
+    if next(iter(names), None) != "root":
+        raise Bad("the first line must be root = Stack([...])")
+    used = set()
+
+    def resolve(node, trail=()):
+        if isinstance(node, Ref):
+            if node in trail:
+                raise Bad(f"{node!r} refers to itself")
+            if node not in names:
+                raise Bad(f"{node!r} is not defined")
+            used.add(str(node))
+            return resolve(names[node], (*trail, node))
+        if isinstance(node, Call):
+            return Call(node.name, [resolve(arg, trail) for arg in node.args])
+        if isinstance(node, list):
+            return [resolve(item, trail) for item in node]
+        if isinstance(node, dict):
+            return {key: resolve(item, trail) for key, item in node.items()}
+        return node
+
+    root = resolve(names["root"])
+    if not isinstance(root, Call) or root.name != "Stack":
+        raise Bad("root must be a Stack")
+    unused = set(names) - used - {"root"}
+    if unused:
+        raise Bad(f"defined but never used: {', '.join(sorted(unused))}")
+    return root
+
+
+def walk(node):
+    if isinstance(node, Call):
+        yield node
+        for arg in node.args:
+            yield from walk(arg)
+    elif isinstance(node, list):
+        for item in node:
+            yield from walk(item)
+
+
+def strings(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, Call):
+        for arg in node.args:
+            yield from strings(arg)
+    elif isinstance(node, list):
+        for item in node:
+            yield from strings(item)
+    elif isinstance(node, dict):
+        for item in node.values():
+            yield from strings(item)
+
+
+def check_card(section, card, report):
+    title = card.arg(0)
+    if not isinstance(title, str) or not title.strip():
+        report("a card has no title")
+        return
+    say = lambda text: report(f"{title!r}: {text}")
+    parts = card.arg(1)
+    if not isinstance(parts, list):
+        say("the second argument must be a list")
+        return
+    inside = [node for part in parts for node in walk(part)]
+    kinds = {node.name for node in inside}
+    buttons = [node for node in inside if node.name == "Button"]
+
+    if section not in ACTION_SECTIONS:
+        if buttons:
+            say("this section has no buttons")
+        return
+    if not 2 <= len(buttons) <= 4:
+        say(f"has {len(buttons)} buttons; use two to four")
+    styles = [button.arg(1) for button in buttons]
+    if styles.count("primary") != 1 or styles[:1] != ["primary"]:
+        say("needs exactly one primary button, first")
+    values = {button.arg(2) for button in buttons}
+    if len(values) > 1 or None in values:
+        say("every button needs the item ID as its value, the same on each")
+    elif values and str(next(iter(values))) in title:
+        say("the title shows the item ID")
+    for button in buttons:
+        label = str(button.arg(0, ""))
+        if not re.search(r"\([^()]+\)$", label) and not PLAIN_LABELS.fullmatch(label):
+            say(f"button {label!r} needs its outcome in brackets")
+        if re.match(r"(?i)(do it|skip|explain)\b", label):
+            say(f"button {label!r} is not allowed")
+    if "Badge" not in kinds:
+        say("needs a badge")
+    if section == "Needs you":
+        callouts = [node for node in inside if node.name == "Callout"]
+        if len(callouts) != 1 or callouts[0].arg(2) != "Recommendation":
+            say('needs one Callout titled "Recommendation"')
+        tables = [node for node in inside if node.name == "KeyValue"]
+        rows = [row.get("label") for row in tables[0].arg(0, [])] if tables else []
+        if rows != ASK_ROWS:
+            say(f"KeyValue rows must be {', '.join(ASK_ROWS)}")
+        if "Text" not in kinds:
+            say("needs a Text with the situation")
+    if section == "Tasks slipping" and kinds & {"Callout", "KeyValue", "Table"}:
+        say("task cards stay compact: badges, one line of text, buttons")
+    if section == "Clean up" and not kinds & {"KeyValue", "Table", "Text"}:
+        say("needs its evidence")
+
+
+def check(reply):
+    problems = []
+    fence = re.compile(r"^```openui-lang\n(.*?)\n```$", re.S | re.M)
+    pieces = re.split(r"^### +(.+?) *$", reply, flags=re.M)
+    if pieces[0].strip():
+        problems.append("text before the first heading; start with ### Triage, <date>")
+    seen, counts, stats = [], {}, {}
+    for heading, body in zip(pieces[1::2], pieces[2::2]):
+        section = "Triage" if re.match(r"Triage, \w{3} \w{3} \d{1,2}$", heading) else heading
+        if section not in SECTIONS:
+            problems.append(f"unknown heading {heading!r}")
+            continue
+        seen.append(section)
+        blocks = fence.findall(body)
+        if len(blocks) != 1:
+            problems.append(f"{section}: needs exactly one openui-lang block, found {len(blocks)}")
+            continue
+        outside = fence.sub("", body).strip()
+        if outside and not re.fullmatch(r"\**Failed sources?\b[^\n]*", outside):
+            problems.append(f"{section}: text outside the block: {outside[:60]!r}")
+        report = lambda text, section=section: problems.append(f"{section}: {text}")
+        try:
+            root = parse_block(blocks[0])
+        except Bad as error:
+            report(str(error))
+            continue
+        nodes = list(walk(root))
+        for name in sorted({node.name for node in nodes}):
+            if name in BANNED:
+                report(f"{name} is not part of the layout")
+            elif name not in COMPONENTS:
+                report(f"unknown component {name}")
+        for node in nodes:
+            tone = {"Badge": node.arg(1), "Callout": node.arg(1), "Stat": node.arg(3)}.get(node.name)
+            if tone is not None and tone not in TONES:
+                report(f"{node.name} {node.arg(0)!r} has unknown tone {tone!r}")
+        for text in strings(root):
+            if FIRST_PERSON.search(text):
+                report(f"first person in {text[:70]!r}; name who acts")
+        cards = [node for node in nodes if node.name == "Card"]
+        titles = [card.arg(0) for card in cards]
+        for title in sorted({str(t) for t in titles if titles.count(t) > 1}):
+            report(f"two cards are titled {title!r}")
+        for card in cards:
+            check_card(section, card, report)
+        counts[section] = len(cards)
+        for node in nodes:
+            if node.name == "Stat":
+                stats[node.arg(0)] = node.arg(1)
+    if seen != [section for section in SECTIONS if section in seen]:
+        problems.append(f"sections are out of order or repeated: {', '.join(seen)}")
+    for section in ("Triage", "No action needed"):
+        if section not in seen:
+            problems.append(f"section {section!r} is missing")
+    for section in sorted(ACTION_SECTIONS):
+        stated = stats.get(section, 0)
+        if section in counts and stated != counts[section]:
+            problems.append(f"the {section!r} count says {stated:g}, the section has {counts[section]} cards"
+                            if isinstance(stated, float) else f"the {section!r} count must be a number")
+        elif section not in seen and stated:
+            problems.append(f"the {section!r} count is not 0 but the section is missing")
+    return problems, counts
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        problems, counts = check(handle.read())
+    if problems:
+        print("\n".join(problems))
+        sys.exit(1)
+    print("ok: " + ", ".join(f"{name} {count}" for name, count in counts.items()))
+
+
+if __name__ == "__main__":
+    main()
